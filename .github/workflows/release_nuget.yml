@@ -15,7 +15,9 @@ jobs:
       - name: Setup .NET Core
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 9
+          dotnet-version: |
+            10.0.x
+            11.0.x
       - name: Log into registry
         # GITHUB_TOKEN can pull because the package grants this repository read access (package settings -> Manage Actions access)
         env:
@@ -41,7 +43,7 @@ jobs:
       - name: Setup .NET Core
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 9
+          dotnet-version: 11.0.x
       - uses: olegtarasov/get-tag@v2.1
         id: tagTBC
         with:
