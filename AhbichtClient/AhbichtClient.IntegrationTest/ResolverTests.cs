@@ -31,7 +31,7 @@ public class ResolverTests : IClassFixture<ClientFixture>
         var actual = await client.ResolvePackage(
             "10P",
             EdifactFormat.UTILMD,
-            EdifactFormatVersion.FV2210
+            EdifactFormatVersion.FV2404
         );
         actual.Should().NotBeNull();
         actual.PackageExpression.Should().Be("[20] \u2227 [244]"); // [20] ∧ [244]
@@ -46,7 +46,7 @@ public class ResolverTests : IClassFixture<ClientFixture>
             _authenticator
         );
         var resolvingUnknownPackages = async () =>
-            await client.ResolvePackage("123P", EdifactFormat.UTILMD, EdifactFormatVersion.FV2210);
+            await client.ResolvePackage("123P", EdifactFormat.UTILMD, EdifactFormatVersion.FV2404);
         await resolvingUnknownPackages.Should().ThrowAsync<PackageNotResolvableException>();
     }
 
@@ -61,7 +61,7 @@ public class ResolverTests : IClassFixture<ClientFixture>
         var actual = await client.ResolveCondition(
             "10",
             EdifactFormat.UTILMD,
-            EdifactFormatVersion.FV2210
+            EdifactFormatVersion.FV2404
         );
         actual.Should().NotBeNull();
         actual
@@ -81,7 +81,7 @@ public class ResolverTests : IClassFixture<ClientFixture>
             await client.ResolveCondition(
                 "7890",
                 EdifactFormat.UTILMD,
-                EdifactFormatVersion.FV2210
+                EdifactFormatVersion.FV2404
             );
         await resolvingUnknownPackages.Should().ThrowAsync<ConditionNotResolvableException>();
     }
