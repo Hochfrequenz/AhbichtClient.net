@@ -8,7 +8,7 @@ builder.Services.AddHttpClient(
     "AhbichtClient",
     client =>
     {
-        client.BaseAddress = new Uri("http://localhost:7071/"); // or https://ahbicht.azurewebsites.net/
+        client.BaseAddress = new Uri("http://localhost:7071/"); // or https://ahbicht.hochfrequenz.app/
     }
 );
 

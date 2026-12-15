@@ -8,7 +8,7 @@ public class MyHttpClientFactory : IHttpClientFactory
 {
     public HttpClient CreateClient(string name)
     {
-        return new HttpClient { BaseAddress = new Uri("http://ahbicht.azurewebsites.net") };
+        return new HttpClient { BaseAddress = new Uri("https://ahbicht.hochfrequenz.app") };
     }
 }
 

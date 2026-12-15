@@ -2,9 +2,6 @@ version: "3.7"
 
 services:
   ahbicht-backend:
-    image: ghcr.io/hochfrequenz/ahbicht-functions:v1.1.0
-    environment:
-      - StorageProvider=Directory
-      - DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=true
+    image: ghcr.io/hochfrequenz/ahbicht-functions:v2.10.2
     ports:
-      - ${AHBICHT_FUNCTIONS_REST_PORT:-7071}:7071
+      - ${AHBICHT_FUNCTIONS_REST_PORT:-7071}:80

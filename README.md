@@ -4,7 +4,7 @@
 # AhbichtClient.NET
 A client to use features of the Python library [AHBicht](https://github.com/Hochfrequenz/ahbicht) in the .NET universe.
 For this library to work you need a backend, that exposes AHBicht features via a REST API.
-This backend is available on the public internet, free of charge but without warranty by Hochfrequenz (based on Azure Functions).
+This backend is available on the public internet, free of charge but without warranty by Hochfrequenz at `https://ahbicht.hochfrequenz.app` (a container; the former Azure Functions host `ahbicht.azurewebsites.net` is gone).
 But you can host it yourself like any other microservice.
 Hochfrequenz can provide you with a standalone Docker image; Contact [@JoschaMetze](https://github.com/joschametze) (`joscha.metze+ahbicht@hochfrequenz.de`).
 
@@ -38,8 +38,15 @@ First of all, you need access to either a local instance of the backend aka [ahb
 If you have access to our docker image, check out the [docker-compose.yml](AhbichtClient/AhbichtClient.IntegrationTest/docker-compose.yml) from the integration tests to pull and start the image.
 
 #### Public Instance
-If you're just playing around, you can use our public instance at `https://ahbicht.azurewebsites.net`.
+If you're just playing around, you can use our public instance at `https://ahbicht.hochfrequenz.app` (stage: `https://ahbicht-stage.hochfrequenz.app`).
 We can't guarantee uptime or performance, but it should be good enough for testing.
+
+### Upgrading from 0.2.x
+- The public API moved from `ahbicht.azurewebsites.net` (gone) to `https://ahbicht.hochfrequenz.app`; adapt your base address. The routes have no `/api` prefix any more (a base address that still contains `/api` keeps working, see below).
+- The client needs a v2.x backend; old v1 Azure Functions backends are no longer supported.
+- Enums are sent in upper case on the wire (`FULFILLED`, not `Fulfilled`); this only matters if you talk to the backend yourself.
+- The backend now reports errors as HTTP 404 (unknown package/condition) and 422 (malformed expression, but also invalid request parameters such as an unknown format version) with a JSON body `{"detail": ...}` instead of a 200 with an error body. The client maps those to the same exceptions as before (`PackageNotResolvableException`, `ConditionNotResolvableException`, `CategorizedKeyExtractError`, `ExpressionNotEvaluatableException`). A 404 or 422 without a `detail` body (wrong host, proxy, redeploying container) is not an answer of the API and surfaces as `HttpRequestException`.
+- `IsAvailable()` requests `/openapi.json`; it returns false if that route is disabled in your deployment.
 
 ### Authentication
 
@@ -66,7 +73,11 @@ var myAuthenticator = new ClientIdClientSecretAuthenticator("YOUR_CLIENT_ID", "Y
 
 #### Base Address
 The `HttpClient` instance used by the `AhbichtRestClient` class has to have a `BaseAddress` set.
-Use e.g. `https://ahbicht.azurewebsites.net` for our demo system.
+Use e.g. `https://ahbicht.hochfrequenz.app` for our demo system.
+The API serves its routes at the root of the host (e.g. `https://ahbicht.hochfrequenz.app/ResolvePackageConditionExpression/FV2404/UTILMD/10P`), **without** an `/api` prefix (that was the case for the former Azure Functions host).
+The client only uses scheme, host and port of the base address; a path in the base address, such as a trailing `/` or `/api`, is ignored.
+So `https://ahbicht.hochfrequenz.app`, `https://ahbicht.hochfrequenz.app/` and `https://ahbicht.hochfrequenz.app/api` all work.
+Note that the backend must be the current (v2.x) ahbicht-functions; v1.x (Azure Functions, routes below `/api`) is not supported any more.
 
 ### Use with ASP.NET Core
 This library is thought to be  primarily used in ASP.NET Core applications.
@@ -90,7 +101,8 @@ Also for unit testing and mocking, these interfaces are very useful.
 
 ### Integration Tests
 
-To run the integration tests locally, log in to the GitHub Container Registry to access the `ghcr.io/hochfrequenz/ahbicht-functions` image.
+The integration tests start the image `ghcr.io/hochfrequenz/ahbicht-functions:v2.10.2` (a FastAPI app listening on port 80 in the container, mapped to `localhost:7071`; see [docker-compose.yml](AhbichtClient/AhbichtClient.IntegrationTest/docker-compose.yml)).
+To run them locally, log in to the GitHub Container Registry to access the `ghcr.io/hochfrequenz/ahbicht-functions` image.
 You need read access to that package and a token with the `read:packages` scope, e.g. a [classic personal access token](https://github.com/settings/tokens) or the GitHub CLI token (`gh auth refresh -s read:packages` once):
 
 ```bash
