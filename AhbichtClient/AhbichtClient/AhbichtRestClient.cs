@@ -97,7 +97,8 @@ public class AhbichtRestClient
     {
         try
         {
-            return JsonSerializer.Deserialize<ErrorResponse>(body, _jsonSerializerOptions)
+            return JsonSerializer
+                .Deserialize<ErrorResponse>(body, _jsonSerializerOptions)
                 ?.ErrorMessage;
         }
         catch (JsonException)

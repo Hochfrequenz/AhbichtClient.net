@@ -206,7 +206,11 @@ public class RequestPathTests
             """{"detail":"Condition key not found"}"""
         );
         var resolving = async () =>
-            await client.ResolveCondition("7890", EdifactFormat.UTILMD, EdifactFormatVersion.FV2404);
+            await client.ResolveCondition(
+                "7890",
+                EdifactFormat.UTILMD,
+                EdifactFormatVersion.FV2404
+            );
         await resolving
             .Should()
             .ThrowAsync<ConditionNotResolvableException>()
