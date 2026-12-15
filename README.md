@@ -41,6 +41,13 @@ If you have access to our docker image, check out the [docker-compose.yml](Ahbic
 If you're just playing around, you can use our public instance at `https://ahbicht.hochfrequenz.app` (stage: `https://ahbicht-stage.hochfrequenz.app`).
 We can't guarantee uptime or performance, but it should be good enough for testing.
 
+### Upgrading from 0.2.x
+- The public API moved from `ahbicht.azurewebsites.net` (gone) to `https://ahbicht.hochfrequenz.app`; adapt your base address. The routes have no `/api` prefix any more (a base address that still contains `/api` keeps working, see below).
+- The client needs a v2.x backend; old v1 Azure Functions backends are no longer supported.
+- Enums are sent in upper case on the wire (`FULFILLED`, not `Fulfilled`); this only matters if you talk to the backend yourself.
+- The backend now reports errors as HTTP 404 (unknown package/condition) and 422 (malformed expression, but also invalid request parameters such as an unknown format version) with a JSON body `{"detail": ...}` instead of a 200 with an error body. The client maps those to the same exceptions as before (`PackageNotResolvableException`, `ConditionNotResolvableException`, `CategorizedKeyExtractError`, `ExpressionNotEvaluatableException`). A 404 or 422 without a `detail` body (wrong host, proxy, redeploying container) is not an answer of the API and surfaces as `HttpRequestException`.
+- `IsAvailable()` requests `/openapi.json`; it returns false if that route is disabled in your deployment.
+
 ### Authentication
 
 You need to provide something that implements `IAhbichtAuthenticator` to the `AhbichtClient`.

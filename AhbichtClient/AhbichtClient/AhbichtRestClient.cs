@@ -73,6 +73,40 @@ public class AhbichtRestClient
     }
 
     /// <summary>
+    /// true iff the body is a JSON object with a "detail" property, which is how the API reports errors (404, 422).
+    /// Any other error body (e.g. a plain "404 page not found" of a proxy or a wrong host) is not an answer of the API.
+    /// </summary>
+    private static bool HasDetail(string body)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("detail", out _);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// the error message of the legacy error body {"error": "...", "code": 400}; null if the body is not of that shape
+    /// </summary>
+    private string? TryGetLegacyErrorMessage(string body)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<ErrorResponse>(body, _jsonSerializerOptions)
+                ?.ErrorMessage;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// tests if ahbicht backend is available
     /// </summary>
     /// <remarks>
@@ -127,7 +161,7 @@ public class AhbichtRestClient
                     throw new AuthenticationException(
                         $"Did you correctly set up the {nameof(IAhbichtAuthenticator)}?"
                     );
-                case HttpStatusCode.NotFound:
+                case HttpStatusCode.NotFound when HasDetail(responseContent):
                     // the API answers 404 with {"detail": "..."} for unknown packages
                     throw new PackageNotResolvableException(
                         packageKey,
@@ -151,13 +185,10 @@ public class AhbichtRestClient
         catch (JsonException jse)
         {
             // the bad thing is: the backend returns a success status code with a error body
-            var errorBody = JsonSerializer.Deserialize<ErrorResponse>(
-                responseContent!,
-                _jsonSerializerOptions
-            );
+            var errorMessage = TryGetLegacyErrorMessage(responseContent) ?? responseContent;
             throw new PackageNotResolvableException(
                 packageKey,
-                $"The package key '{packageKey}' could not be found: {errorBody!.ErrorMessage} / {jse.Message}"
+                $"The package key '{packageKey}' could not be found: {errorMessage} / {jse.Message}"
             );
         }
     }
@@ -194,7 +225,7 @@ public class AhbichtRestClient
                     throw new AuthenticationException(
                         $"Did you correctly set up the {nameof(IAhbichtAuthenticator)}?"
                     );
-                case HttpStatusCode.NotFound:
+                case HttpStatusCode.NotFound when HasDetail(responseContent):
                     // the API answers 404 with {"detail": "..."} for unknown conditions
                     throw new ConditionNotResolvableException(
                         conditionKey,
@@ -218,13 +249,10 @@ public class AhbichtRestClient
         catch (JsonException jse)
         {
             // the bad thing is: the backend returns a success status code with a error body
-            var errorBody = JsonSerializer.Deserialize<ErrorResponse>(
-                responseContent!,
-                _jsonSerializerOptions
-            );
+            var errorMessage = TryGetLegacyErrorMessage(responseContent) ?? responseContent;
             throw new ConditionNotResolvableException(
                 conditionKey,
-                $"The condition key '{conditionKey}' could not be found: {errorBody!.ErrorMessage} / {jse.Message}"
+                $"The condition key '{conditionKey}' could not be found: {errorMessage} / {jse.Message}"
             );
         }
     }
@@ -254,7 +282,7 @@ public class AhbichtRestClient
                     throw new AuthenticationException(
                         $"Did you correctly set up the {nameof(IAhbichtAuthenticator)}?"
                     );
-                case HttpStatusCode.UnprocessableEntity:
+                case HttpStatusCode.UnprocessableEntity when HasDetail(responseContent):
                     // the API answers 422 with {"detail": "Syntax error ..."} for malformed expressions
                     throw new CategorizedKeyExtractError(
                         expression,
@@ -278,13 +306,10 @@ public class AhbichtRestClient
         catch (JsonException jse)
         {
             // the bad thing is: the backend returns a success status code with a error body
-            var errorBody = JsonSerializer.Deserialize<ErrorResponse>(
-                responseContent!,
-                _jsonSerializerOptions
-            );
+            var errorMessage = TryGetLegacyErrorMessage(responseContent) ?? responseContent;
             throw new CategorizedKeyExtractError(
                 expression,
-                $"The condition key '{expression}' could not be found: {errorBody!.ErrorMessage} / {jse.Message}"
+                $"The condition key '{expression}' could not be found: {errorMessage} / {jse.Message}"
             );
         }
     }
@@ -326,7 +351,7 @@ public class AhbichtRestClient
                     throw new AuthenticationException(
                         $"Did you correctly set up the {nameof(IAhbichtAuthenticator)}?"
                     );
-                case HttpStatusCode.UnprocessableEntity:
+                case HttpStatusCode.UnprocessableEntity when HasDetail(responseContent):
                     // the API answers 422 with {"detail": "..."} for malformed expressions
                     throw new ExpressionNotEvaluatableException(
                         ahbExpression,
@@ -349,14 +374,11 @@ public class AhbichtRestClient
         }
         catch (JsonException jse)
         {
-            var errorBody = JsonSerializer.Deserialize<ErrorResponse>(
-                responseContent!,
-                _jsonSerializerOptions
-            );
+            var errorMessage = TryGetLegacyErrorMessage(responseContent) ?? responseContent;
             // todo: be more precise in the exception; Was is malformed? Are data missing?
             throw new ExpressionNotEvaluatableException(
                 ahbExpression,
-                $"The expression '{ahbExpression}' could not be evaluated: {errorBody!.ErrorMessage} / {jse.Message}"
+                $"The expression '{ahbExpression}' could not be evaluated: {errorMessage} / {jse.Message}"
             );
         }
     }

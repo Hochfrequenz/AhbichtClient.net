@@ -196,4 +196,165 @@ public class RequestPathTests
             .ThrowAsync<PackageNotResolvableException>()
             .WithMessage("*Package not found*");
     }
+
+    [Fact]
+    public async Task ResolveCondition_Maps_404_With_Detail_To_ConditionNotResolvableException()
+    {
+        var (client, _) = CreateClient(
+            "https://ahbicht.hochfrequenz.app",
+            HttpStatusCode.NotFound,
+            """{"detail":"Condition key not found"}"""
+        );
+        var resolving = async () =>
+            await client.ResolveCondition("7890", EdifactFormat.UTILMD, EdifactFormatVersion.FV2404);
+        await resolving
+            .Should()
+            .ThrowAsync<ConditionNotResolvableException>()
+            .WithMessage("*Condition key not found*");
+    }
+
+    [Fact]
+    public async Task ExtractKeys_Maps_422_With_Detail_To_CategorizedKeyExtractError()
+    {
+        var (client, _) = CreateClient(
+            "https://ahbicht.hochfrequenz.app",
+            HttpStatusCode.UnprocessableEntity,
+            """{"detail":"Syntax error while parsing '[2] U ('"}"""
+        );
+        var extracting = async () => await client.ExtractKeys("[2] U (");
+        await extracting
+            .Should()
+            .ThrowAsync<CategorizedKeyExtractError>()
+            .WithMessage("*Syntax error*");
+    }
+
+    [Fact]
+    public async Task Evaluate_Maps_422_With_Detail_To_ExpressionNotEvaluatableException()
+    {
+        var (client, _) = CreateClient(
+            "https://ahbicht.hochfrequenz.app",
+            HttpStatusCode.UnprocessableEntity,
+            """{"detail":[{"type":"enum","loc":["body"],"msg":"Input should be 'FULFILLED'"}]}"""
+        );
+        var evaluating = async () =>
+            await client.Evaluate(
+                "Muss [2]",
+                new ContentEvaluationResult
+                {
+                    Hints = new Dictionary<string, string?>(),
+                    FormatConstraints = new Dictionary<string, EvaluatedFormatConstraint>(),
+                    RequirementConstraints = new Dictionary<string, ConditionFulfilledValue>(),
+                }
+            );
+        await evaluating
+            .Should()
+            .ThrowAsync<ExpressionNotEvaluatableException>()
+            .WithMessage("*Input should be*");
+    }
+
+    [Theory]
+    [InlineData("404 page not found")]
+    [InlineData("""{"message":"no such route"}""")]
+    [InlineData("""["detail"]""")]
+    public async Task Other_404_Responses_Are_Http_Errors(string body)
+    {
+        var (client, _) = CreateClient(
+            "https://ahbicht.hochfrequenz.app",
+            HttpStatusCode.NotFound,
+            body
+        );
+        var resolvingPackage = async () =>
+            await client.ResolvePackage("10P", EdifactFormat.UTILMD, EdifactFormatVersion.FV2404);
+        await resolvingPackage.Should().ThrowAsync<HttpRequestException>();
+        var resolvingCondition = async () =>
+            await client.ResolveCondition("10", EdifactFormat.UTILMD, EdifactFormatVersion.FV2404);
+        await resolvingCondition.Should().ThrowAsync<HttpRequestException>();
+    }
+
+    [Fact]
+    public async Task Other_422_Responses_Are_Http_Errors()
+    {
+        var (client, _) = CreateClient(
+            "https://ahbicht.hochfrequenz.app",
+            HttpStatusCode.UnprocessableEntity,
+            "unprocessable"
+        );
+        var extracting = async () => await client.ExtractKeys("Muss [1]");
+        await extracting.Should().ThrowAsync<HttpRequestException>();
+    }
+
+    [Fact]
+    public async Task Enums_Are_Read_From_Responses()
+    {
+        var (packageClient, _) = CreateClient(
+            "https://ahbicht.hochfrequenz.app",
+            HttpStatusCode.OK,
+            """{"edifact_format":"UTILMDG","package_key":"10P","package_expression":"[1]"}"""
+        );
+        var package = await packageClient.ResolvePackage(
+            "10P",
+            EdifactFormat.UTILMDG,
+            EdifactFormatVersion.FV2404
+        );
+        package.EdifactFormat.Should().Be(EdifactFormat.UTILMDG);
+
+        var (evaluationClient, _) = CreateClient(
+            "https://ahbicht.hochfrequenz.app",
+            HttpStatusCode.OK,
+            """{"requirement_indicator":"SOLL","requirement_constraint_evaluation_result":{"requirement_constraints_fulfilled":false,"requirement_is_conditional":true,"format_constraints_expression":null,"hints":null},"format_constraint_evaluation_result":{"format_constraints_fulfilled":true,"error_message":null}}"""
+        );
+        var evaluation = await evaluationClient.Evaluate(
+            "Soll [2]",
+            new ContentEvaluationResult
+            {
+                Hints = new Dictionary<string, string?>(),
+                FormatConstraints = new Dictionary<string, EvaluatedFormatConstraint>(),
+                RequirementConstraints = new Dictionary<string, ConditionFulfilledValue>(),
+            }
+        );
+        evaluation.RequirementIndicator.Should().Be(RequirementIndicator.Soll);
+    }
+
+    [Fact]
+    public async Task Legacy_200_Response_With_Error_Body_Is_Mapped_To_Exception()
+    {
+        var (client, _) = CreateClient(
+            "https://ahbicht.hochfrequenz.app",
+            HttpStatusCode.OK,
+            """{"error":"Package not found","code":404}"""
+        );
+        var resolving = async () =>
+            await client.ResolvePackage("10P", EdifactFormat.UTILMD, EdifactFormatVersion.FV2404);
+        await resolving
+            .Should()
+            .ThrowAsync<PackageNotResolvableException>()
+            .WithMessage("*Package not found*");
+    }
+
+    [Fact]
+    public async Task Unparsable_200_Response_Is_Mapped_To_Exception_Without_Second_Json_Error()
+    {
+        var (client, _) = CreateClient(
+            "https://ahbicht.hochfrequenz.app",
+            HttpStatusCode.OK,
+            """{"edifact_format":"UTILMD","condition_key":"10","condition_text":null,"unexpected":[}"""
+        );
+        var resolving = async () =>
+            await client.ResolveCondition("10", EdifactFormat.UTILMD, EdifactFormatVersion.FV2404);
+        await resolving.Should().ThrowAsync<ConditionNotResolvableException>();
+    }
+
+    [Fact]
+    public async Task Scheme_And_Port_Of_The_Base_Address_Are_Used()
+    {
+        var (client, handler) = CreateClient(
+            "http://localhost:7071/api/",
+            HttpStatusCode.OK,
+            """{"edifact_format":"UTILMD","package_key":"10P","package_expression":"[1]"}"""
+        );
+        await client.ResolvePackage("10P", EdifactFormat.UTILMD, EdifactFormatVersion.FV2404);
+        var uri = handler.Requests.Should().ContainSingle().Subject.RequestUri!;
+        uri.Scheme.Should().Be("http");
+        uri.Port.Should().Be(7071);
+    }
 }
